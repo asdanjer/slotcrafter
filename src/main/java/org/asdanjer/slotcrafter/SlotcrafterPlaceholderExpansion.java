@@ -1,13 +1,8 @@
 package org.asdanjer.slotcrafter;
 
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import java.util.HashMap;
-import java.util.UUID;
-
 
 public class SlotcrafterPlaceholderExpansion extends PlaceholderExpansion {
 
@@ -60,21 +55,17 @@ public class SlotcrafterPlaceholderExpansion extends PlaceholderExpansion {
 
         // %slotcrafter_slotdonor%
         if (identifier.equals("slotdonor") && player != null) {
-            HashMap<UUID, Long> offeringplayers = takeMySlotCommand.getSlotOfferedPlayers();
-            if (!offeringplayers.isEmpty()){
-            int hours = (int)(((offeringplayers.get(player.getUniqueId()) - System.currentTimeMillis())/3600000)+1);
-            Bukkit.getLogger().info("Hours: " + hours);
-            Bukkit.getLogger().info(""+offeringplayers.get(player.getUniqueId())/3600000);
-                Bukkit.getLogger().info(""+System.currentTimeMillis()/3600000);
-            if (offeringplayers.containsKey(player.getUniqueId())) {
-                return String.valueOf(hours);
-            }else{
+            Long startTime = takeMySlotCommand.getSlotOfferedPlayers().get(player.getUniqueId());
+            if (startTime == null) {
                 return "65000";
             }
-            }else return "65000";
+            // Hours until the slot can be taken, 0 once it can
+            long remaining = startTime - System.currentTimeMillis();
+            return remaining <= 0 ? "0" : String.valueOf(remaining / 3600000 + 1);
         }
         // %slotcrafter_calculated_rolling_avg_mspt%
-        if(identifier.equals("calulcated_rolling_avg_mspt")){
+        // The misspelled name was the only one before 0.13 and is kept for existing setups
+        if(identifier.equals("calculated_rolling_avg_mspt") || identifier.equals("calulcated_rolling_avg_mspt")){
             return String.valueOf(info.getCurrentlyUsedMSPT());
         }
 

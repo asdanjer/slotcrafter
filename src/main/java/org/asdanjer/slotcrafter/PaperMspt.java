@@ -9,7 +9,6 @@ import org.bukkit.event.Listener;
 import java.util.LinkedList;
 import java.util.List;
 
-import static com.sun.tools.javac.jvm.PoolWriter.MAX_ENTRIES;
 
 
 public class PaperMspt implements Listener {

@@ -31,7 +31,6 @@ public class Info {
         output += "Lower MSPT Threshold: " + plugin.getConfig().getInt("lowerMSPTThreshold") + "\n";
         output += "Upper MSPT Threshold: " + plugin.getConfig().getInt("upperMSPTThreshold") + "\n";
         output += "Average MSPT Interval: " + plugin.getConfig().getInt("averageMSPTInterval") + "\n";
-        output += "Auto Mode: " + plugin.getConfig().getBoolean("autoMode") + "\n";
         output += "Kick MSPT: " + plugin.getConfig().getInt("kickmspt") + "\n";
         output += "Auto Mode: " + mode + "\n";
         output += "Update Interval: " + plugin.getConfig().getInt("updateInterval") + "\n";

@@ -6,7 +6,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerLoginEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -15,7 +14,6 @@ import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import org.bukkit.entity.Player;
-import de.myzelyam.api.vanish.VanishAPI;
 
 
 public final class Slotcrafter extends JavaPlugin implements Listener {
@@ -23,6 +21,7 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
     LinkedList<MsptValue> msptValues = new LinkedList<>();
     boolean mode = getConfig().getBoolean("autoMode");
     int manualCap = 1;
+    private int originalMaxPlayers;
     Logger logger = Bukkit.getLogger();
     private YeetCommand yeetCommand;
     private BukkitTask task;
@@ -30,6 +29,7 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
     HashMap<UUID, Long> recentLeavers = new HashMap<>();
     private boolean slotsoppen = true;
     private int realplayercap = 0;
+    private final VisiblePlayers visiblePlayers = new VisiblePlayers();
     TakeMySlotCommand takeMySlotCommand;
     private MsptPuller msptPuller;
     private boolean paper = false;
@@ -37,26 +37,43 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         this.saveDefaultConfig();
-        paper = Bukkit.getServer().getName().toLowerCase().contains("paper");
+        originalMaxPlayers = Bukkit.getMaxPlayers();
+        manualCap = getConfig().getInt("minSlots");
+        paper = hasPaperApi();
         Bukkit.getServer().getPluginManager().registerEvents(this, this);
-        this.yeetCommand = new YeetCommand(this);
+        PersistentManager persistentManager = new PersistentManager(this);
+        this.yeetCommand = new YeetCommand(this, persistentManager);
         SlotcrafterCommand slotcrafterCommand = new SlotcrafterCommand(this);
         getCommand("slotcrafter").setExecutor(slotcrafterCommand);
         getCommand("slotcrafter").setTabCompleter(slotcrafterCommand);
         getCommand("yeetme").setExecutor(yeetCommand);
+        getCommand("yeetme").setTabCompleter(yeetCommand);
         getCommand("yeetthem").setExecutor(yeetCommand);
         SlotLimitCommand slotLimitCommand = new SlotLimitCommand(this);
         getCommand("setslots").setExecutor(slotLimitCommand);
         getCommand("setslots").setTabCompleter(slotLimitCommand);
-        takeMySlotCommand = new TakeMySlotCommand(this);
+        takeMySlotCommand = new TakeMySlotCommand(this, persistentManager);
         getCommand("takemyslot").setExecutor(takeMySlotCommand);
+        getCommand("takemyslot").setTabCompleter(takeMySlotCommand);
+        // Players are already online after a /reload
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            loadSavedSettings(player);
+        }
         realplayercap=getConfig().getInt("minSlots");
         if(paper){
             paperMspt = new PaperMspt(this);
             getServer().getPluginManager().registerEvents(paperMspt, this);
+            getServer().getPluginManager().registerEvents(new ServerListListener(visiblePlayers), this);
         }else{
         msptPuller = new MsptPuller(this);
         }
+
+        // Pick up players vanishing or reappearing within a second and open or close slots accordingly
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (visiblePlayers.refresh(null)) {
+                adjustPlayerCap(null);
+            }
+        }, 1L, 20L);
 
         // Schedule repeating task to check MSPT and adjust player cap and yeet people
         manageTaskRunner();
@@ -71,8 +88,30 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
         logger.info("Slotcrafter has been loaded!");
 
     }
+    @Override
+    public void onDisable() {
+        // The server saves the player limit, so put its own value back
+        Bukkit.setMaxPlayers(originalMaxPlayers);
+    }
+
+    // Checks for the API instead of the server name, so Paper forks are recognised too
+    private static boolean hasPaperApi() {
+        try {
+            Class.forName("com.destroystokyo.paper.event.server.ServerTickEndEvent");
+            Class.forName("com.destroystokyo.paper.event.server.PaperServerListPingEvent");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerLogin(PlayerLoginEvent event) {
+        // Only overrule "server is full", never bans, the whitelist or other plugins
+        if (event.getResult() != PlayerLoginEvent.Result.ALLOWED
+                && event.getResult() != PlayerLoginEvent.Result.KICK_FULL) {
+            return;
+        }
         Player player = event.getPlayer();
         UUID playerUUID = player.getUniqueId();
         if(slotsoppen){
@@ -85,6 +124,8 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
             long currentTime = System.currentTimeMillis();
             List<Map.Entry<UUID, Long>> validEntries = takeMySlotCommand.getSlotOfferedPlayers().entrySet().stream()
                     .filter(entry -> entry.getValue() <= currentTime)
+                    // Vanished players don't use a slot, so kicking them wouldn't free one
+                    .filter(entry -> !visiblePlayers.getHidden().contains(entry.getKey()))
                     .collect(Collectors.toList());
             if (!validEntries.isEmpty()) {
                 // Create a Random object
@@ -96,7 +137,9 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
                 // Now you have a random entry (player) who has offered their slot and their offer time is before the current time
                 UUID randomPlayerId = randomEntry.getKey();
                 try {
-                    Bukkit.getPlayer(randomPlayerId).kickPlayer("Your slot has been taken.");
+                    Player offering = Bukkit.getPlayer(randomPlayerId);
+                    takeMySlotCommand.slotTaken(offering);
+                    offering.kickPlayer("Your slot has been taken.");
                 }catch (Exception e){
                     logger.warning("Coudn't kick player on list");
                 }
@@ -124,9 +167,16 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
         recentLeavers.entrySet().removeIf(entry -> currentTime - entry.getValue() > getConfig().getInt("rejoinDelay") * 1000L);
     }
 
-    @EventHandler
+    // MONITOR: vanish plugins set the "vanished" metadata earlier in this event
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event) {
-        adjustPlayerCap(false);
+        loadSavedSettings(event.getPlayer());
+        adjustPlayerCap(null);
+    }
+
+    private void loadSavedSettings(Player player) {
+        yeetCommand.loadPlayer(player);
+        takeMySlotCommand.loadPlayer(player);
     }
 
     @EventHandler
@@ -134,7 +184,7 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
         UUID playerUUID = event.getPlayer().getUniqueId();
         recentLeavers.put(playerUUID, System.currentTimeMillis());
         yeetCommand.removeyeeter(event.getPlayer().getUniqueId());
-        adjustPlayerCap(true);
+        adjustPlayerCap(event.getPlayer());
         takeMySlotCommand.removePLayer(playerUUID);
     }
     public void manageTaskRunner() {
@@ -151,7 +201,7 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
         task = Bukkit.getScheduler().runTaskTimer(this, new Runnable() {
             @Override
             public void run() {
-                adjustPlayerCap(false);
+                adjustPlayerCap(null);
                 yeetCommand.checkyeetability();
                 info.setYeetablePlayers(yeetCommand.getYeetablePlayers());
                 clearRecentLeavers();
@@ -159,23 +209,15 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
         }, 0L, 20L * updateInterval);
     }
 
-    private void adjustPlayerCap(boolean isQuitEvent) {
+    private void adjustPlayerCap(Player leaving) {
+        visiblePlayers.refresh(leaving);
         int newPlayerCap;
         info.setMode(mode);
         info.setManualCap(manualCap);
-        int currentPlayers = 0;
         double currentMSPT = getMspt();
-        currentPlayers = Bukkit.getOnlinePlayers().size();
-        if (isQuitEvent) {
-            currentPlayers--;
-        }
-        if (Bukkit.getPluginManager().isPluginEnabled("SuperVanish") || Bukkit.getPluginManager().isPluginEnabled("PremiumVanish")) {
-            currentPlayers -= VanishAPI.getInvisiblePlayers().size();
-            //logger.info(" " + VanishAPI.getInvisiblePlayers().size());
-        }
+        int currentPlayers = visiblePlayers.getVisibleCount();
         if (mode) {
             int minSlots = getConfig().getInt("minSlots");
-            System.out.printf(String.valueOf(minSlots));
             int maxSlots = getConfig().getInt("maxSlots");
             double lowerThreshold = getConfig().getDouble("lowerMSPTThreshold");
             double upperThreshold = getConfig().getDouble("upperMSPTThreshold");
@@ -184,9 +226,9 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
             } else if (currentMSPT > upperThreshold) {
                 newPlayerCap = Math.max(currentPlayers, minSlots);
             } else {
-                newPlayerCap = realplayercap;
+                newPlayerCap = Math.min(realplayercap, maxSlots);
             }
-
+            newPlayerCap = Math.max(newPlayerCap, minSlots);
 
         } else {
             newPlayerCap = manualCap;
@@ -198,7 +240,9 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
         //logger.info("New player cap: " + newPlayerCap + " Current players: " + currentPlayers);
         slotsoppen= newPlayerCap> currentPlayers;
         realplayercap = newPlayerCap;
-        Bukkit.setMaxPlayers(realplayercap);
+        if (Bukkit.getMaxPlayers() != realplayercap) {
+            Bukkit.setMaxPlayers(realplayercap);
+        }
     }
     private void setPlayerCap(int newPlayerCap) {
         newPlayerCap = Math.max(newPlayerCap, getConfig().getInt("minSlots"));
@@ -248,12 +292,12 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
     }
     public void fullAuto(boolean mode) {
         this.mode = mode;
-        adjustPlayerCap(false);
+        adjustPlayerCap(null);
     }
     public void setManualCap(int manualCap) {
         this.manualCap = manualCap;
         mode = false;
-        adjustPlayerCap(false);
+        adjustPlayerCap(null);
     }
     public void updateConfigValue(String setting, String value) {
         logger.info("Updating config setting: " + setting + " to " + value);
@@ -265,11 +309,22 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
             case "maxSlots":
             case "updateInterval":
             case "averageMSPTInterval":
-                getConfig().set(setting, Integer.parseInt(value));
+                int number = Integer.parseInt(value);
+                checkConfigValue(setting, number);
+                getConfig().set(setting, number);
                 logger.info("Setting int  " + setting + " to " + value);
                 break;
             case "autoMode":
-                getConfig().set(setting, Boolean.parseBoolean(value));
+                if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) {
+                    throw new IllegalArgumentException("Invalid value. autoMode must be true or false.");
+                }
+                boolean newMode = Boolean.parseBoolean(value);
+                if (mode && !newMode) {
+                    // Keep the current limit until someone uses /setslots
+                    manualCap = realplayercap;
+                }
+                mode = newMode;
+                getConfig().set(setting, newMode);
                 break;
             default:
                 throw new IllegalArgumentException("Invalid config setting.");
@@ -277,6 +332,18 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
 
         this.saveConfig();
         manageTaskRunner();
+    }
+    private void checkConfigValue(String setting, int value) {
+        boolean positive = setting.equals("minSlots") || setting.equals("maxSlots") || setting.equals("updateInterval");
+        if (positive && value < 1) {
+            throw new IllegalArgumentException("Invalid value. " + setting + " must be at least 1.");
+        }
+        if (setting.equals("minSlots") && value > getConfig().getInt("maxSlots")) {
+            throw new IllegalArgumentException("Invalid value. minSlots can't be higher than maxSlots (" + getConfig().getInt("maxSlots") + ").");
+        }
+        if (setting.equals("maxSlots") && value < getConfig().getInt("minSlots")) {
+            throw new IllegalArgumentException("Invalid value. maxSlots can't be lower than minSlots (" + getConfig().getInt("minSlots") + ").");
+        }
     }
     public String getInfo() {
 

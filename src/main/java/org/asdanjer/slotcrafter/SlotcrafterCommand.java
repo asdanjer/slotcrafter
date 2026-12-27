@@ -36,9 +36,13 @@ public class SlotcrafterCommand implements CommandExecutor, TabCompleter {
                     if (allowedsettingsList.contains(setting)) {
                         plugin.updateConfigValue(setting, value);
                         sender.sendMessage("Config setting updated successfully.");
+                    } else {
+                        sender.sendMessage("Unknown setting. Available: " + String.join(", ", allowedsettingsList));
                     }
+                } catch (NumberFormatException e) {
+                    sender.sendMessage("Invalid value. Please enter a whole number.");
                 } catch (IllegalArgumentException e) {
-                    sender.sendMessage("Invalid setting or value. Please check and try again.");
+                    sender.sendMessage(e.getMessage());
                 }
             } else {
                 sender.sendMessage("You do not have permission to use this command.");

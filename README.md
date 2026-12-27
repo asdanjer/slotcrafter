@@ -4,6 +4,7 @@ Welcome to the SlotCrafter plugin documentation! This guide provides detailed in
 
 
 - **API Version Required:** `1.20`
+- **Recommended Server:** Paper or a fork of it. Spigot only shows whether the server keeps up (counted as 49 MSPT) or is overloaded (above 50), so keep `lowerMSPTThreshold` at 50 or higher there. Hiding vanished players from the server list also needs Paper.
 
 ## Commands
 
@@ -27,20 +28,22 @@ SlotCrafter introduces several commands to manage slot limits, update configurat
 - **Permission:** `slotcrafter.admin`
 - **Tab-Completion:** Yes
 
-### `/yeetme`
+### `/yeetme [mspt] [save]`
 
-- **Description:** Toggles the automatic kick feature for the user if the server's Mean Tick Time (MSPT) gets too high. with /yeetme <mspt> you can set a custome value
+- **Description:** Toggles the automatic kick feature for the user if the server's Mean Tick Time (MSPT) gets too high. With `/yeetme <mspt>` you can set a custom value, otherwise `kickmspt` from the config is used. Add `save` to keep the setting after leaving or a server restart. `/yeetme save` turns saving on or off.
 - **Permission:** `slotcrafter.yeetme`
+- **Tab-Completion:** Yes
 
 ### `/yeetthem`
 
 - **Description:** Kicks all players who have enabled the automatic kick feature.
 - **Permission:** `slotcrafter.yeetthem`
 
-### `/takemyslot <time in hours>`
+### `/takemyslot [time in hours] [save]`
 
-- **Description:** Allows outhers to take your slots if the Server is full after the time specified (default in config)
+- **Description:** Allows outhers to take your slots if the Server is full after the time specified (default in config). Add `save` to keep the offer after leaving or a server restart. The time keeps running while you are offline, and an offer whose time passed while you were away is removed when you rejoin. `/takemyslot save` turns saving on or off.
 - **Permission:** `slotcrafter.takemyslot`
+- **Tab-Completion:** Yes
 
 ## Configuration (`config.yml`)
 
@@ -52,8 +55,8 @@ MSPT = milliseconds per tick
 - `upperMSPTThreshold`: The MSPT threshold above which the plugin will start to reduce the playercap to the players online preventing joining down to `minSlots` (this does not invole kicking just preventing new joins)(Default: `60.0`)
 - `updateInterval`: The time interval in seconds between each automatic update/check by the plugin. (Default: `60`)
 - `averageMSPTInterval`: The time frame in seconds over which the rolling average MSPT is calculated. Set to `0` to use 1-minute average only. Note that the number of measurements may vary. (Default: `600`)
-- `autoMode`: Determines whether the plugin starts in automatic mode, adjusting slots based on MSPT. (Default: `true`)
-- `kickmspt`: The MSPT value at which players who have opted in will be kicked. Set to `0` or a negative number to disable this feature. (Default: `70`)
+- `autoMode`: Determines whether the plugin starts in automatic mode, adjusting slots based on MSPT. When it is `false`, the limit starts at `minSlots`. Changing it ingame applies right away. (Default: `true`)
+- `kickmspt`: The MSPT value at which players who have opted in without their own value will be kicked. Set to `0` or a negative number to turn this default off; players can still set their own value. (Default: `70`)
 - `rejoinDelay`: The time people can still rejoin, ignoring player cap after disconnecting/losing connection. (Default: `120`)
 - `defaultTakeMySlotTime`: Delay bevor people can take your slot in hours. (Default: `1`)
 ###Configuration that can't be changed ingame
@@ -70,6 +73,14 @@ MSPT = milliseconds per tick
 - `HighMSPTWarningMessage`: Message to display when the MSPT is high, advising players to avoid laggy areas if possible. (Default: `"High MSPT. Avoid laggy areas if possible"`)
 
 - `HighMSPTThreshold`: MSPT threshold to trigger the high MSPT warning. This setting overlaps with `kickmspt` for warning purposes. (Default: `70`)
+
+## Placeholders (PlaceholderAPI)
+
+- `%slotcrafter_yeetable%`: `true` if the player has `/yeetme` active, otherwise `false`.
+- `%slotcrafter_slotdonor%`: Hours until the player's offered slot can be taken, `0` once it can, or `65000` if they don't offer it.
+- `%slotcrafter_calculated_rolling_avg_mspt%`: The MSPT value the plugin currently uses.
+
+## Other permissions
 
 ### `slotcrafter.ignorecap`
 

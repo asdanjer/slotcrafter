@@ -47,6 +47,11 @@ public class SlotLimitCommand implements CommandExecutor, TabCompleter {
             return false;
         }
 
+        if (newLimit < 1) {
+            sender.sendMessage("The slot limit must be at least 1.");
+            return true;
+        }
+
         plugin.setManualCap(newLimit);
         sender.sendMessage("Slot limit has been set to " + newLimit);
         return true;

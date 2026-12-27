@@ -22,7 +22,7 @@ commands:
     tab-completion: true
   yeetme:
     description: Toggle automatic kick when MSPT gets too high.
-    usage: /<command> or /<command> <mspt>
+    usage: /<command> [mspt] [save]
     permission: slotcrafter.yeetme
   yeetthem:
     description: Kick all players who have enabled automatic kick.
@@ -30,7 +30,7 @@ commands:
     permission: slotcrafter.yeetthem
   takemyslot:
     description: Allows players to offer their slot for a specified time.
-    usage: /<command> <time in hours>
+    usage: /<command> [time in hours] [save]
     permission: slotcrafter.takemyslot
 permissions:
   slotcrafter.setslotlimit:
