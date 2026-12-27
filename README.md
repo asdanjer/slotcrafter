@@ -30,7 +30,7 @@ SlotCrafter introduces several commands to manage slot limits, update configurat
 
 ### `/yeetme [mspt] [save]`
 
-- **Description:** Toggles the automatic kick feature for the user if the server's Mean Tick Time (MSPT) gets too high. With `/yeetme <mspt>` you can set a custom value, otherwise `kickmspt` from the config is used. Add `save` to keep the setting after leaving or a server restart. `/yeetme save` turns saving on or off.
+- **Description:** Toggles the automatic kick feature for the user if the server's Mean Tick Time (MSPT) gets too high. With `/yeetme <mspt>` you can set a custom value, otherwise `kickmspt` from the config is used. Add `save` to keep the setting after leaving or a server restart. `/yeetme save` turns saving on or off. A saved setting only kicks you once you have been online for 60 seconds. `/yeetme help` explains the command ingame.
 - **Permission:** `slotcrafter.yeetme`
 - **Tab-Completion:** Yes
 
@@ -41,7 +41,7 @@ SlotCrafter introduces several commands to manage slot limits, update configurat
 
 ### `/takemyslot [time in hours] [save]`
 
-- **Description:** Allows outhers to take your slots if the Server is full after the time specified (default in config). Add `save` to keep the offer after leaving or a server restart. The time keeps running while you are offline, and an offer whose time passed while you were away is removed when you rejoin. `/takemyslot save` turns saving on or off.
+- **Description:** Allows outhers to take your slots if the Server is full after the time specified (default in config). Add `save` to keep the offer after leaving or a server restart. The time keeps running while you are offline, and an offer whose time passed while you were away is removed when you rejoin. `/takemyslot save` turns saving on or off. `/takemyslot help` explains the command ingame.
 - **Permission:** `slotcrafter.takemyslot`
 - **Tab-Completion:** Yes
 
@@ -73,6 +73,10 @@ MSPT = milliseconds per tick
 - `HighMSPTWarningMessage`: Message to display when the MSPT is high, advising players to avoid laggy areas if possible. (Default: `"High MSPT. Avoid laggy areas if possible"`)
 
 - `HighMSPTThreshold`: MSPT threshold to trigger the high MSPT warning. This setting overlaps with `kickmspt` for warning purposes. (Default: `70`)
+
+- `Server_Full_MSG`: Message for players who can't join because the server is full. (Default: `"Server is full. Please try again later."`)
+
+- `persistent`: Lets players keep `/yeetme` and `/takemyslot` with `save`. When `false`, settings that are already saved are ignored but not deleted. (Default: `true`)
 
 ## Placeholders (PlaceholderAPI)
 

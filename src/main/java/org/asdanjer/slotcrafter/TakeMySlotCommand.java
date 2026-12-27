@@ -26,7 +26,7 @@ public class TakeMySlotCommand implements CommandExecutor, TabCompleter {
         this.slotOfferedPlayers = new HashMap<>();
     }
 
-    // /takemyslot [hours] [save]
+    // /takemyslot [hours] [save] or /takemyslot help
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player)) {
@@ -39,6 +39,17 @@ public class TakeMySlotCommand implements CommandExecutor, TabCompleter {
         }
 
         Player player = (Player) sender;
+        if (args.length > 0 && args[0].equalsIgnoreCase("help")) {
+            sendHelp(player);
+            return true;
+        }
+        if (!persistentManager.isEnabled() && Arrays.stream(args).anyMatch("save"::equalsIgnoreCase)) {
+            player.sendMessage("Saving is turned off on this server.");
+            args = Arrays.stream(args).filter(arg -> !arg.equalsIgnoreCase("save")).toArray(String[]::new);
+            if (args.length == 0) {
+                return true;
+            }
+        }
         boolean active = slotOfferedPlayers.containsKey(player.getUniqueId());
         boolean saved = persistentManager.loadSlotOffer(player) != null;
 
@@ -88,20 +99,35 @@ public class TakeMySlotCommand implements CommandExecutor, TabCompleter {
             persistentManager.saveSlotOffer(player, startTime);
         }
         player.sendMessage("You offer your slot starting in " + hours + " hours "
-                + (save ? "(saved)." : "(until you leave). Use /takemyslot save to keep it."));
+                + (save ? "(saved)." : "(until you leave)." + (persistentManager.isEnabled() ? " Use /takemyslot save to keep it." : "")));
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return StringUtil.copyPartialMatches(args[0],
-                    Arrays.asList(String.valueOf(defaultHours()), "save"), new ArrayList<>());
+            List<String> options = new ArrayList<>();
+            options.add(String.valueOf(defaultHours()));
+            if (persistentManager.isEnabled()) {
+                options.add("save");
+            }
+            options.add("help");
+            return StringUtil.copyPartialMatches(args[0], options, new ArrayList<>());
         }
-        if (args.length == 2 && !args[0].equalsIgnoreCase("save")) {
+        if (args.length == 2 && persistentManager.isEnabled()
+                && !args[0].equalsIgnoreCase("save") && !args[0].equalsIgnoreCase("help")) {
             return StringUtil.copyPartialMatches(args[1], Collections.singletonList("save"), new ArrayList<>());
         }
         return Collections.emptyList();
+    }
+
+    private void sendHelp(Player player) {
+        player.sendMessage("§e/takemyslot§f - Offers your slot in " + defaultHours() + " hours. If the server is full then, you are kicked to let someone else in.");
+        player.sendMessage("§e/takemyslot <hours>§f - Offers your slot after your own number of hours (0 to " + MAX_HOURS + ").");
+        if (persistentManager.isEnabled()) {
+            player.sendMessage("§e/takemyslot [hours] save§f - Keeps the offer after you leave, the time keeps running. §e/takemyslot save§f turns saving on or off.");
+        }
+        player.sendMessage("§cNote:§f To stop offering your slot, use §e/takemyslot§f again.");
     }
 
     private int defaultHours() {

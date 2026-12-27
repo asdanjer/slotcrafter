@@ -15,6 +15,9 @@ public class YeetCommand implements CommandExecutor, TabCompleter {
     private final PersistentManager persistentManager;
     private HashSet<UUID> yeetablePlayers;
     private HashMap<UUID, Integer> customMsptThresholds;
+    // Players with a restored setting aren't kicked right after joining
+    private static final long JOIN_COOLDOWN_MILLIS = 60_000L;
+    private final HashMap<UUID, Long> cooldowns = new HashMap<>();
 
     public YeetCommand(Slotcrafter plugin, PersistentManager persistentManager) {
         this.plugin = plugin;
@@ -48,9 +51,20 @@ public class YeetCommand implements CommandExecutor, TabCompleter {
         return false;
     }
 
-    // /yeetme [mspt] [save]
+    // /yeetme [mspt] [save] or /yeetme help
     private void yeetMe(Player player, String[] args) {
         UUID playerId = player.getUniqueId();
+        if (args.length > 0 && args[0].equalsIgnoreCase("help")) {
+            sendHelp(player);
+            return;
+        }
+        if (!persistentManager.isEnabled() && Arrays.stream(args).anyMatch("save"::equalsIgnoreCase)) {
+            player.sendMessage("Saving is turned off on this server.");
+            args = Arrays.stream(args).filter(arg -> !arg.equalsIgnoreCase("save")).toArray(String[]::new);
+            if (args.length == 0) {
+                return;
+            }
+        }
         boolean active = yeetablePlayers.contains(playerId);
         boolean saved = persistentManager.loadYeet(player) != null;
 
@@ -93,15 +107,27 @@ public class YeetCommand implements CommandExecutor, TabCompleter {
         }
 
         activate(playerId, mspt);
+        cooldowns.remove(playerId);
         if (save) {
             persistentManager.saveYeet(player, mspt);
         }
         player.sendMessage("You will be automatically kicked when MSPT gets "
                 + (mspt == PersistentManager.DEFAULT_MSPT ? "too high " : "to " + mspt + " ")
-                + (save ? "(saved)." : "(until you leave). Use /yeetme save to keep it."));
+                + (save ? "(saved)." : "(until you leave)." + (persistentManager.isEnabled() ? " Use /yeetme save to keep it." : "")));
         if (mspt == PersistentManager.DEFAULT_MSPT && plugin.getConfig().getInt("kickmspt") <= 0) {
             player.sendMessage("The default is turned off on this server. Use /yeetme <mspt> to set your own value.");
         }
+    }
+
+    private void sendHelp(Player player) {
+        int kickmspt = plugin.getConfig().getInt("kickmspt");
+        player.sendMessage("§e/yeetme§f - Kicks you automatically when the server is lagging "
+                + (kickmspt > 0 ? "(MSPT above " + kickmspt + ")." : "(the default is turned off on this server, set your own value)."));
+        player.sendMessage("§e/yeetme <mspt>§f - Uses your own MSPT value (1 to 200).");
+        if (persistentManager.isEnabled()) {
+            player.sendMessage("§e/yeetme [mspt] save§f - Keeps it after you leave. §e/yeetme save§f turns saving on or off.");
+        }
+        player.sendMessage("§cNote:§f To stop being kicked automatically, use §e/yeetme§f again.");
     }
 
     private void activate(UUID playerId, int mspt) {
@@ -118,6 +144,7 @@ public class YeetCommand implements CommandExecutor, TabCompleter {
         Integer mspt = persistentManager.loadYeet(player);
         if (mspt != null) {
             activate(player.getUniqueId(), mspt);
+            cooldowns.put(player.getUniqueId(), System.currentTimeMillis() + JOIN_COOLDOWN_MILLIS);
         }
     }
 
@@ -128,16 +155,25 @@ public class YeetCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 1) {
             int kickmspt = plugin.getConfig().getInt("kickmspt");
-            List<String> options = kickmspt > 0 ? Arrays.asList(String.valueOf(kickmspt), "save") : Collections.singletonList("save");
+            List<String> options = new ArrayList<>();
+            if (kickmspt > 0) {
+                options.add(String.valueOf(kickmspt));
+            }
+            if (persistentManager.isEnabled()) {
+                options.add("save");
+            }
+            options.add("help");
             return StringUtil.copyPartialMatches(args[0], options, new ArrayList<>());
         }
-        if (args.length == 2 && !args[0].equalsIgnoreCase("save")) {
+        if (args.length == 2 && persistentManager.isEnabled()
+                && !args[0].equalsIgnoreCase("save") && !args[0].equalsIgnoreCase("help")) {
             return StringUtil.copyPartialMatches(args[1], Collections.singletonList("save"), new ArrayList<>());
         }
         return Collections.emptyList();
     }
 
     public void removeyeeter(UUID player) {
+        cooldowns.remove(player);
         if (yeetablePlayers.contains(player)) {
             yeetablePlayers.remove(player);
             customMsptThresholds.remove(player);
@@ -147,7 +183,11 @@ public class YeetCommand implements CommandExecutor, TabCompleter {
     public void checkyeetability() {
         double mspt = plugin.getMspt();
         Set<UUID> yeetablePlayersCopy = new HashSet<>(yeetablePlayers);
+        long now = System.currentTimeMillis();
         for (UUID playerId : yeetablePlayersCopy) {
+            if (cooldowns.getOrDefault(playerId, 0L) > now) {
+                continue;
+            }
             int kickmspt = customMsptThresholds.getOrDefault(playerId, plugin.getConfig().getInt("kickmspt"));
             // 0 or less in the config turns the default off
             if (kickmspt > 0 && mspt > kickmspt) {

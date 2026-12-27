@@ -145,7 +145,8 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
                 }
                 event.allow();
             }else {
-                event.disallow(PlayerLoginEvent.Result.KICK_FULL, "Server is full. Please try again later.");
+                event.disallow(PlayerLoginEvent.Result.KICK_FULL,
+                        getConfig().getString("Server_Full_MSG", "Server is full. Please try again later."));
             }
             //logger.info("Server is full");
         }
