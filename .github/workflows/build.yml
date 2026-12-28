@@ -1,0 +1,46 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: mvn -B -ntp package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slotcrafter
+          path: target/slotcrafter-*.jar
+          if-no-files-found: error
+
+  # Pushing a tag also puts the jar on the Releases page
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: slotcrafter
+      # The release already exists if the tag was made on the Releases page
+      - run: gh release view "$TAG" || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+      - run: gh release upload "$TAG" slotcrafter-*.jar --clobber

@@ -14,6 +14,7 @@
     <properties>
         <java.version>1.8</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <jar.outputDirectory>${project.build.directory}</jar.outputDirectory>
     </properties>
 
     <build>
@@ -45,7 +46,7 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>3.3.0</version>
                 <configuration>
-                    <outputDirectory>C:\Projekts\test slotcrafter\plugins</outputDirectory>
+                    <outputDirectory>${jar.outputDirectory}</outputDirectory>
                 </configuration>
             </plugin>
         </plugins>
@@ -56,6 +57,21 @@
             </resource>
         </resources>
     </build>
+
+    <profiles>
+        <!-- Builds straight into the local test server, only on a PC that has this folder -->
+        <profile>
+            <id>local-test-server</id>
+            <activation>
+                <file>
+                    <exists>C:\Projekts\test slotcrafter\plugins</exists>
+                </file>
+            </activation>
+            <properties>
+                <jar.outputDirectory>C:\Projekts\test slotcrafter\plugins</jar.outputDirectory>
+            </properties>
+        </profile>
+    </profiles>
 
     <repositories>
         <repository>
