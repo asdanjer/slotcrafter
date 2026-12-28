@@ -73,6 +73,11 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
     }
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerLogin(PlayerLoginEvent event) {
+        // Only overrule "server is full", never bans, the whitelist or other plugins
+        if (event.getResult() != PlayerLoginEvent.Result.ALLOWED
+                && event.getResult() != PlayerLoginEvent.Result.KICK_FULL) {
+            return;
+        }
         Player player = event.getPlayer();
         UUID playerUUID = player.getUniqueId();
         if(slotsoppen){
