@@ -71,6 +71,16 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
         logger.info("Slotcrafter has been loaded!");
 
     }
+    // The server sets KICK_FULL before any plugin sees the login. Plugins that only check logins which are still allowed
+    // (like the LiteBans lockdown) would skip their check, and onPlayerLogin could then let the player in anyway.
+    // Slots are decided in onPlayerLogin, so clear KICK_FULL first and let the other plugins do their checks.
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPlayerLoginStart(PlayerLoginEvent event) {
+        if (event.getResult() == PlayerLoginEvent.Result.KICK_FULL) {
+            event.allow();
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerLogin(PlayerLoginEvent event) {
         // Only overrule "server is full", never bans, the whitelist or other plugins
@@ -83,7 +93,7 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
         if(slotsoppen){
             event.allow();
             //logger.info("Slots are open");
-        }else if(!slotsoppen && event.getResult() == PlayerLoginEvent.Result.KICK_FULL && (player.hasPermission("slotcrafter.ignorecap") || isPlayerOnList(playerUUID))) {
+        }else if(player.hasPermission("slotcrafter.ignorecap") || isPlayerOnList(playerUUID)) {
                 event.allow();
                 //logger.info("Player is on list");
         }else {
