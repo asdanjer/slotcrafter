@@ -6,7 +6,7 @@
 
     <groupId>org.asdanjer</groupId>
     <artifactId>slotcrafter</artifactId>
-    <version>0.10b.3</version>
+    <version>0.10b.4</version>
     <packaging>jar</packaging>
 
     <name>slotcrafter</name>

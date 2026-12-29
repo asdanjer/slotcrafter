@@ -38,11 +38,11 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
       NOTES: |
-        Hotfix for 0.10b.2. Banned players, players missing from the whitelist and players refused by other plugins could join while slots were free or someone offered their slot. They are now always refused.
+        Hotfix for 0.10b.3. Plugins that only check logins which are still allowed, like the LiteBans `/lockdown`, skipped their check when the server was full, and slotcrafter could then let the player in anyway. This happened when a vanished player was online, when someone offered their slot, when a player rejoined within `rejoinDelay` or when they had `slotcrafter.ignorecap`. These plugins now get to check every login. Thanks to lerokko for finding and fixing this.
 
         Nothing else has changed. Replace the old jar and restart, your config stays the same.
 
-        The newest version is 0.13, which includes this fix.
+        The newest version is 0.14, which includes this fix.
     steps:
       - uses: actions/download-artifact@v8
         with:
