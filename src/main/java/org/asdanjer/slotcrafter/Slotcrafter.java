@@ -302,8 +302,17 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
 
     }
     public void fullAuto(boolean mode) {
+        if (mode && !this.mode) {
+            dropManualCap();
+        }
         this.mode = mode;
         adjustPlayerCap(null);
+    }
+    // Between the MSPT thresholds auto mode keeps the last limit, and that must not be an old /setslots value
+    private void dropManualCap() {
+        visiblePlayers.refresh(null);
+        int currentPlayers = visiblePlayers.getVisibleCount();
+        realplayercap = Math.max(currentPlayers, Math.min(realplayercap, currentPlayers + 1));
     }
     public void setManualCap(int manualCap) {
         this.manualCap = manualCap;
@@ -333,6 +342,8 @@ public final class Slotcrafter extends JavaPlugin implements Listener {
                 if (mode && !newMode) {
                     // Keep the current limit until someone uses /setslots
                     manualCap = realplayercap;
+                } else if (!mode && newMode) {
+                    dropManualCap();
                 }
                 mode = newMode;
                 getConfig().set(setting, newMode);
