@@ -42,5 +42,14 @@ jobs:
         with:
           name: slotcrafter
       # The release already exists if the tag was made on the Releases page
-      - run: gh release view "$TAG" || gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+      # A tag message becomes the release text, without one GitHub writes it
+      - run: |
+          gh release view "$TAG" && exit
+          SHA=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object | select(.type == "tag") | .sha')
+          if [ -n "$SHA" ]; then
+            gh api "repos/$GH_REPO/git/tags/$SHA" --jq .message > notes.md
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          fi
       - run: gh release upload "$TAG" slotcrafter-*.jar --clobber
